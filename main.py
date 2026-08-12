@@ -4,7 +4,6 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from telegram import Update, ChatMemberUpdated
-from telegram.constants import ChatMemberStatus
 from telegram.ext import Application, ChatMemberHandler, ContextTypes
 
 # ---------- Настройка логирования ----------
@@ -16,22 +15,27 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # ---------- Переменные окружения ----------
-BOT_TOKEN = "8202638140:AAE4j0CIE86NhXSGX8Tta1UAPZ-xWg4Z3qM"
-ADMIN_CHAT_ID = 5469916500
-CHANNEL_ID = -1002532874017
-WEBHOOK_SECRET = "WF_8kQ2mZ7vN4xP9sL6tR3aY5cD1fG"
-TIME_ZONE = ZoneInfo("Europe/Moscow")
+BOT_TOKEN = os.getenv("BOT_TOKEN")
+ADMIN_CHAT_ID_STR = os.getenv("ADMIN_CHAT_ID")
+CHANNEL_ID_STR = os.getenv("CHANNEL_ID")
+TIME_ZONE = os.getenv("TIME_ZONE", "UTC")
 TELEGRAM_API_URL = os.getenv("TELEGRAM_API_URL", "https://api.telegram.org/bot")
 
-# ---------- Русские названия статусов ----------
-STATUS_RU = {
-    ChatMemberStatus.OWNER: "Владелец",     
-    ChatMemberStatus.ADMINISTRATOR: "Администратор",
-    ChatMemberStatus.MEMBER: "Участник",
-    ChatMemberStatus.RESTRICTED: "Ограничен",
-    ChatMemberStatus.LEFT: "Не участник",
-    ChatMemberStatus.KICKED: "Заблокирован",
-}
+ADMIN_CHAT_ID = int(ADMIN_CHAT_ID_STR) if ADMIN_CHAT_ID_STR else None
+CHANNEL_ID = int(CHANNEL_ID_STR) if CHANNEL_ID_STR else None
+
+# ---------- Преобразование статусов (по Telegram Bot API) ----------
+def status_to_ru(status: str) -> str:
+    """Преобразует англоязычный статус Telegram в русское название."""
+    statuses = {
+        "creator": "Владелец",
+        "administrator": "Администратор",
+        "member": "Участник",
+        "restricted": "Ограничен",
+        "left": "Не участник",
+        "kicked": "Заблокирован",
+    }
+    return statuses.get(status, status)
 
 # ---------- Вспомогательные функции ----------
 def format_datetime(dt: datetime, tz: str) -> str:
@@ -82,18 +86,15 @@ async def on_chat_member_update(update: Update, context: ContextTypes.DEFAULT_TY
     new_status = chat_member_updated.new_chat_member.status
     user = chat_member_updated.new_chat_member.user
 
+    # Статусы, означающие "является участником" (в любом качестве)
+    enter_statuses = ["member", "administrator", "restricted", "creator"]
+
     # Определяем тип события
-    enter_statuses = [
-        ChatMemberStatus.MEMBER,
-        ChatMemberStatus.ADMINISTRATOR,
-        ChatMemberStatus.RESTRICTED,
-        ChatMemberStatus.OWNER,     # ✅ правильно
-    ]
-    if old_status in [ChatMemberStatus.LEFT, ChatMemberStatus.KICKED] and new_status in enter_statuses:
+    if old_status in ["left", "kicked"] and new_status in enter_statuses:
         event_type = "enter"
-    elif old_status in enter_statuses and new_status == ChatMemberStatus.LEFT:
+    elif old_status in enter_statuses and new_status == "left":
         event_type = "left"
-    elif new_status == ChatMemberStatus.KICKED:
+    elif new_status == "kicked":
         event_type = "kicked"
     else:
         # Игнорируем другие изменения (например, смена прав)
@@ -106,8 +107,8 @@ async def on_chat_member_update(update: Update, context: ContextTypes.DEFAULT_TY
     language = user.language_code or "не указан"
     is_premium = "да" if getattr(user, "is_premium", False) else "нет"
 
-    old_status_ru = STATUS_RU.get(old_status, old_status)
-    new_status_ru = STATUS_RU.get(new_status, new_status)
+    old_status_ru = status_to_ru(old_status)
+    new_status_ru = status_to_ru(new_status)
 
     if event_type == "enter":
         header = "🟢 <b>ВОШЁЛ В КАНАЛ</b>"
