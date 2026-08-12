@@ -25,7 +25,7 @@ TELEGRAM_API_URL = os.getenv("TELEGRAM_API_URL", "https://api.telegram.org/bot")
 
 # ---------- Русские названия статусов ----------
 STATUS_RU = {
-    ChatMemberStatus.CREATOR: "Владелец",
+    ChatMemberStatus.OWNER: "Владелец",     
     ChatMemberStatus.ADMINISTRATOR: "Администратор",
     ChatMemberStatus.MEMBER: "Участник",
     ChatMemberStatus.RESTRICTED: "Ограничен",
@@ -87,7 +87,7 @@ async def on_chat_member_update(update: Update, context: ContextTypes.DEFAULT_TY
         ChatMemberStatus.MEMBER,
         ChatMemberStatus.ADMINISTRATOR,
         ChatMemberStatus.RESTRICTED,
-        ChatMemberStatus.CREATOR,
+        ChatMemberStatus.OWNER,     # ✅ правильно
     ]
     if old_status in [ChatMemberStatus.LEFT, ChatMemberStatus.KICKED] and new_status in enter_statuses:
         event_type = "enter"
